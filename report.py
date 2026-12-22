@@ -1,0 +1,109 @@
+﻿from pathlib import Path
+import pandas as pd,json,textwrap
+from reportlab.pdfgen.canvas import Canvas
+from reportlab.lib.utils import ImageReader
+def report(link='https://drive.google.com/file/d/1o3vp-SpsOo3UtfER9OL5oXD5tvVELB0_/view?usp=drivesdk'):
+    out=Path('reports');out.mkdir(exist_ok=True)
+    c=Canvas(str(out/'Nosh_CV_Report.pdf'),pagesize=(600,820))
+    c.setTitle('Egg Segmentation and Multi-Object Tracking Using Pretrained and Classical Computer Vision')
+    c.setAuthor('Deva Anand M')
+    n=0
+    done=Path('results/summary.json').exists()
+    def page(title):
+        nonlocal n
+        if n:c.showPage()
+        n+=1
+        c.setFillColorRGB(.035,.16,.23);c.rect(0,730,600,90,fill=1,stroke=0)
+        c.setFillColorRGB(.45,.92,.82);c.setFont('Helvetica-Bold',10)
+        c.drawString(36,790,'NOSH     /     COMPUTER VISION                                           RESEARCH DRAFT     %02d'%n)
+        c.setFillColorRGB(1,1,1);c.setFont('Helvetica-Bold',21);c.drawString(36,752,title)
+        c.setFillColorRGB(.06,.17,.23)
+        c.setFont('Helvetica',9);c.drawString(36,20,'Deva Anand M     /     IIIT Raichur                                           Roboflow egg v1     /     CC BY 4.0')
+    def para(y,s):
+        c.setFont('Helvetica',11)
+        for line in textwrap.wrap(s,94):
+            c.drawString(36,y,line);y-=16
+        return y-10
+    def picture(p,y,h):
+        c.drawImage(str(p),34,y,532,h,preserveAspectRatio=True)
+    page('Egg Segmentation and Multi-Object Tracking')
+    c.setFont('Helvetica-Bold',17);c.drawString(36,695,'Using Pretrained and Classical Computer Vision')
+    para(660,'Deva Anand M | B.Tech Computer Science and Engineering, IIIT Raichur')
+    para(615,'Can an automatic pixel-only method recover visible eggs as reliably as a prompted model? The comparison uses SAM as an imperfect reference. A second task requires persistent identities in video.')
+    para(550,'110 images | 23 visual groups | 88 development | 22 evaluation. '+('Evaluation results follow.' if done else 'Pending SAM inference, reference review, model selection and held-out evaluation.'))
+    picture('audit/sheet2.jpg',65,420)
+    para(55,'Examples include metal reflections, submerged eggs and clusters of three.')
+    page('01    Dataset and leakage control')
+    para(695,'All 110 JPEGs decode to 640 x 640, 8-bit RGB. The export stretches images. Its folder labels provide no boundaries. Visual review suggests 93 single, six double and eleven triple scenes. Water and rack occlusion make some counts uncertain.')
+    para(605,'All file and pixel SHA-256 values are unique. For 5,995 pairs we compared horizontal difference hashes and mean 8 x 8 block SSIM on 64 x 64 luminance. IDs 27 and 78 share ash texture, nearly identical framing and SSIM 0.923. Both stay in development.')
+    para(515,'We held out whole pot, keyboard, striped cloth and patterned fabric groups. Four groups yield exactly 22 images. Grouping reduces repeated-background leakage. Physical egg identity cannot be verified, and four held-out setups limit statistical precision.')
+    picture('audit/pairs.jpg' if Path('audit/pairs.jpg').exists() else 'audit/sheet0.jpg',45,380)
+    page('02    Independent reference prompts')
+    para(695,'The review supplied 138 approximate boxes and interior points. Run SAM ViT-B once per image embedding and prompt each object independently. Rank candidates by SAM confidence alone. Review every overlay before freezing hashes. Exclude fingers, leaves, bars, shadows and reflections. Keep visible shell only.')
+    para(590,'For IDs 124, 135 and 145, boiling water obscures the outline. Record prompt changes and residual uncertainty. A high SAM score does not validate the boundary.')
+    picture('references/review0.jpg' if done else 'audit/boxes0.jpg',65,440)
+    page('03    Classical segmentation')
+    para(695,'Input -> grayscale or HSV -> binary candidate map -> optional opening and closing -> connected contours -> optional shape filter and GrabCut -> union. Inference receives pixels and one configuration. No manual coordinates or model outputs enter the function.')
+    para(610,'Otsu maximizes w0 w1 (mu0 - mu1)^2. Bright backgrounds compete with shells. HSV suppresses colourful surfaces but can miss backlit eggs. The shape score weights solidity by 0.45, circularity by 0.35 and short/long rectangle ratio by 0.20. It may reject merged eggs and irregular visible outlines.')
+    if Path('audit/pilot.jpg').exists():
+        para(505,'Development threshold probes. Red shows selected pixels before shape filtering. These are not SAM scores.')
+        picture('audit/pilot.jpg',38,415)
+    page('Development threshold screening')
+    para(695,'These are measured development diagnostics across 88 images. The outside fraction divides selected pixels beyond all prompt rectangles by all selected pixels. Coverage divides selected pixels inside the rectangles by all rectangle pixels. Both are averaged per image. Neither measures SAM IoU.')
+    for i,(label,a,b) in enumerate([('Otsu',.573,.677),('S <= 70, V >= 140',.577,.644),('S <= 45, V >= 165',.470,.515),('S <= 90, V >= 115',.655,.756)]):
+        y=570-57*i
+        c.setFont('Helvetica-Bold',10)
+        c.drawString(36,y,label)
+        for j,val in enumerate([a,b]):
+            c.setFillColorRGB(*[(.77,.29,.13),(.01,.46,.42)][j])
+            c.rect(180,y-17*j,300*val,10,fill=1,stroke=0)
+            c.drawString(187+300*val,y-17*j,f'{val:.1%}')
+        c.setFillColorRGB(.06,.17,.23)
+    para(610,'Orange = outside fraction, lower is better. Green = box coverage, higher is better.')
+    para(325,'Otsu with Gaussian sigma 1.2 supplied a luminance baseline. The nominal HSV rule aimed to reject colourful surfaces. Both diagnostics worsened. Tightening the rule reduced spill on rice (107) while losing dark shell. Relaxing it recovered rectangle pixels but included more background.')
+    para(230,'Image 24 shows the central failure. Otsu placed 91.5% of selected pixels outside the prompt box. All four rules selected the brighter wall instead of the egg silhouette. In 27, neutral ash resembles the shell. In 118, foil creates isolated bright regions.')
+    para(140,'Retain Otsu as a control. Compare shape filtering and automatic refinement on reviewed SAM masks. Choose the winner by development IoU only. The thresholds above use Pillow HSV on a byte scale.')
+    if done:
+        page('04    Development experiments')
+        log=pd.read_csv('experiments/experiment_log.csv')
+        y=para(695,'Keep strict improvements in macro IoU. The remaining variants are discarded. Full parameters and per-image results accompany this report. The baseline uses a 5 x 5 Gaussian with sigma 1.2. Local Gaussian uses block 101 and C = -3.')
+        for r in log.itertuples():
+            y=para(y,f'{r.trial}   IoU {r.iou:.3f}   Dice {r.dice:.3f}   {r.ms:.1f} ms   {r.decision}. {r.reason}. {r.config}')
+        page('05    Frozen evaluation')
+        d=pd.read_csv('results/per_image_metrics/eval.csv')
+        v=json.load(open('results/summary.json'))
+        para(695,'Selected configuration '+Path('best.json').read_text())
+        para(630,'Image means   '+'   '.join(f'{k} {d[k].mean():.3f}' for k in ['iou','dice','precision','recall','boundary']))
+        para(575,f"Pixel-pooled IoU {v['micro_iou']:.3f}. Group bootstrap 95% interval for mean IoU {v['scene_ci'][0]:.3f} to {v['scene_ci'][1]:.3f}. Boundary matches allow three pixels. IoU = TP / (TP + FP + FN). Dice = 2 TP / (2 TP + FP + FN).")
+        picture('results/plots.png',130,350)
+        page('06    Errors against the SAM masks')
+        worst=d.loc[d.iou.idxmin()]
+        para(696,f'Lowest IoU, image {int(worst.id)}. Excess pixels {int(worst.fp)}, missed pixels {int(worst.fn)}. Green marks agreement on egg, red excess and blue missed shell. Check the raw and cleaned proposals before attributing cause.')
+        picture('results/errors0.jpg',40,580)
+    page('Video    |    Following two eggs')
+    summary=Path('tracking_summary.json')
+    para(695,'The supplied Mocomi clip runs for 60 seconds at 25 fps, with 1920 x 1080 source frames. A fixed camera shows two white eggs on a dark reflective table between title cards. The presenter lifts the left egg, spins it on the right, returns it and moves the other egg. Hands obscure both shells. A central watermark darkens parts of the image.')
+    para(590,'A separate video adaptation of the bright, low-saturation pilot runs at 384 x 216. Keep V >= 176 and S <= 63 on a 0-255 scale within table rows 83 to 180. A five-pixel opening suppresses thin lettering. Connected regions must cover 421 to 2,549 pixels and fill over 42% of their box. This excludes reflections but can reject a partly hidden shell.')
+    para(475,'For at most two objects, enumerate all valid one-to-one matches. Rank by predicted displacement divided by a motion gate plus 0.12 times the absolute log area ratio to a typical 1,600-pixel egg. At 25 fps the gate starts at 18 pixels and grows by eight per missed frame. Smooth velocity with a 45% weight on the newest displacement.')
+    para(355,'The first observation starts a tentative ID. A second confirms it. Missing tracks remain available for four seconds without drawing an invented contour. A single merged shape cannot update both tracks. A longer absence can create a new ID. The detector is specific to this view and assumes no more than two eggs.')
+    if summary.exists():
+        data=json.loads(summary.read_text(encoding='utf-8-sig'))
+        a,b,d=data['frames_by_visible_count']
+        para(245,f"Measured output   /   {data['frames']} frames   /   {data['fps']} fps   /   {data['width']} x {data['height']}   /   {data['ids_created']} IDs")
+        para(209,f"Two detections in {d} frames, one in {b} and none in {a}. These counts include title cards. They measure detector activity. There are no frame-level labels to establish identity accuracy. The silent export retains timing and halves each spatial dimension.")
+    if link and summary.exists():
+        assert link.startswith('https://drive.google.com/')
+        c.setFont('Helvetica-Bold',12);c.drawString(36,108,'Open tracking output on Google Drive')
+        c.linkURL(link,(35,100,300,126))
+    else:para(108,'Public Google Drive tracking link pending.')
+    if Path('tracking_examples/950.jpg').exists():
+        page('Video    |    Identity checks')
+        for j,(i,caption) in enumerate([(300,'12 s   /   Initial positions'),(600,'24 s   /   Egg 1 on the right'),(800,'32 s   /   Egg 2 under the hand'),(950,'38 s   /   Egg 2 on the right')]):
+            x,y=36+(j%2)*270,545-(j//2)*193
+            c.drawImage(f'tracking_examples/{i}.jpg',x,y,256,144)
+            c.setFont('Helvetica-Bold',11);c.drawString(x,y-19,caption)
+        para(288,'In the sampled frames, the teal ID follows the first egg back to the left. The amber ID reappears on the right after the second lift. The watermark clips the amber outline at 24 seconds. At 32 seconds the hand leaves too little visible shell for a reliable detection.')
+        para(194,'Reproduce the output with tabletop.py on Windows or notebook sections 18 to 20. Compare tracks.csv with the source around the lifts. Lost rows deliberately leave geometry blank. Different codecs may shift boundary pixels.')
+        para(113,'ChatGPT assisted with visual review, prompts, code, testing and writing. Sources include Roboflow fire-bf7qe/egg-vzhtr v1 (CC BY 4.0), Kirillov et al. (2023), Dr. Kaushiki Roy (Class 7), Nosh and Mocomi (YouTube Y4JyV94y2_A).')
+    c.save()
+if __name__=='__main__':report()
