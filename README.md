@@ -2,7 +2,7 @@
 
 Deva Anand M · IIIT Raichur · Nosh computer vision assignment
 
-[Technical report](Nosh_Final_Report.pdf) · [Watch the tracking video](https://drive.google.com/file/d/1o3vp-SpsOo3UtfER9OL5oXD5tvVELB0_/view?usp=drivesdk) · [Notebook](Nosh_Egg_Segmentation_and_Tracking.ipynb)
+[Technical report](Nosh_Final_Report.pdf) · [Watch the tracking video](https://drive.google.com/file/d/1o3vp-SpsOo3UtfER9OL5oXD5tvVELB0_/view?usp=drivesdk) · [Notebook](Nosh_Egg_Segmentation_and_Tracking.ipynb) ·  [My CV](https://drive.google.com/file/d/1HmWSjtaSghfgsMTiCPXS8UEoVOjT_ljL/view?usp=drivesdk)
 
 The still-image detector uses HSV thresholds, morphological cleanup and contour filtering. Ten development trials on 88 photos selected the configuration. The 22 held-out photos come from four separate scene groups. Prompted SAM masks serve as approximate references.
 
