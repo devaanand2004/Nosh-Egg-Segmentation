@@ -4,7 +4,7 @@ from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.utils import ImageReader
 def report(link='https://drive.google.com/file/d/1o3vp-SpsOo3UtfER9OL5oXD5tvVELB0_/view?usp=drivesdk'):
     out=Path('reports');out.mkdir(exist_ok=True)
-    c=Canvas(str(out/'Nosh_CV_Report.pdf'),pagesize=(600,820))
+    c=Canvas(str(out/'Nosh_Final_Report.pdf'),pagesize=(600,820))
     c.setTitle('Egg Segmentation and Multi-Object Tracking Using Pretrained and Classical Computer Vision')
     c.setAuthor('Deva Anand M')
     n=0

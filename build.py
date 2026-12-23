@@ -98,7 +98,7 @@ section('Verify export','Inspect sampled output and lost-track cases. IDs create
     inspect_video('tracked_eggs.mp4')
     print(Path('tracking_summary.json').read_text())
     for p in sorted(Path('tracking_failure_cases').glob('*.jpg'))[:5]:display(Image.open(p))""")
-section('Submitted PDF','The submitted PDF describes the archived run. Rebuild it from the extracted archive with python report.py. Update the commentary and links for a new run.',"""print('https://github.com/devaanand2004/Nosh-Egg-Segmentation/blob/main/Nosh_CV_Report.pdf')""")
+section('Submitted PDF','The submitted PDF describes the archived run. Rebuild it from the extracted archive with python report.py. Update the commentary and links for a new run.',"""print('https://github.com/devaanand2004/Nosh-Egg-Segmentation/blob/main/Nosh_Final_Report.pdf')""")
 section('Validate notebook and export','Download the ZIP and the MP4 separately. Review all measurements before publishing a new run.',"""subprocess.run([sys.executable,'build.py'],check=True)
 book=next(Path('notebooks').glob('*.ipynb'))
 nbformat.validate(nbformat.read(book,4))
