@@ -1,21 +1,29 @@
-﻿# Egg segmentation and individual tracking
+# Egg segmentation and individual tracking
 
 Deva Anand M · IIIT Raichur · Nosh computer vision assignment
 
-**Research draft.** The audit and four development threshold probes are complete. [Tracking demo](https://drive.google.com/file/d/1o3vp-SpsOo3UtfER9OL5oXD5tvVELB0_/view?usp=drivesdk) requires link access. Tracking ran on all 1,500 frames. SAM review, development selection and evaluation remain pending. See [dataset evidence](DATASET_ANALYSIS.md), [status](PROJECT_STATUS.md) and [draft report](Nosh_CV_Report.pdf).
+[Technical report](Nosh_CV_Report.pdf) · [Watch the tracking video](https://drive.google.com/file/d/1o3vp-SpsOo3UtfER9OL5oXD5tvVELB0_/view?usp=drivesdk) · [Notebook](Nosh_Egg_Segmentation_and_Tracking.ipynb)
 
-![Development examples](pilot.jpg)
+The still-image detector uses HSV thresholds, morphological cleanup and contour filtering. Ten development trials on 88 photos selected the configuration. The 22 held-out photos come from four separate scene groups. Prompted SAM masks serve as approximate references.
 
-## Project files
+| Image mean | IoU | Dice | Precision | Recall | Boundary F1 |
+|---|---:|---:|---:|---:|---:|
+| Held out | 0.448 | 0.560 | 0.532 | 0.707 | 0.288 |
 
-Download and extract [Nosh-Kaggle.zip](Nosh-Kaggle.zip) for the complete working directory, including annotations, splits, tests, audit outputs and tracking examples. Run local commands inside the extracted directory. The files listed alongside this archive are convenient previews. The [notebook](Nosh_Egg_Segmentation_and_Tracking.ipynb) contains the code and prompts needed on Kaggle.
+Mean IoU ranged from 0.115 on striped cloth to 0.830 on keyboards. Nine images scored below 0.30. Bright surfaces often merged with the egg. The tracker assigned two IDs across 1,500 frames. Occlusion caused detection gaps.
+
+![Keyboard example](case17.jpg)
+![Cloth example](case4.jpg)
+
+Each row shows the photo, SAM overlay, prediction and errors. Green indicates agreement, red extra pixels and blue missed pixels.
+
+Extract [Nosh-Kaggle.zip](Nosh-Kaggle.zip) into a separate folder for the full directory structure. Inspect experiments/experiment_log.csv, results/per_image_metrics/eval.csv, review.md and tracks.csv there. Run python tests/verify.py from the extracted folder. Use a fresh working folder for new experiments. The original images, checkpoint and MP4 are separate inputs.
 
 ## Run on Kaggle
 
 1. Import notebooks/Nosh_Egg_Segmentation_and_Tracking.ipynb. It contains the project source and prompts. Attach the unmodified [Roboflow v1 folder export](https://universe.roboflow.com/fire-bf7qe/egg-vzhtr/dataset/1) with train, valid and test. Attach the authorized [video](https://www.youtube.com/watch?v=Y4JyV94y2_A) as Y4JyV94y2_A.mp4 for tracking.
 2. Enable GPU and Internet for the official [SAM code](https://github.com/facebookresearch/segment-anything) and ViT-B weights. Alternatively attach the SAM source folder and sam_vit_b_01ec64.pth, and install missing packages from local wheels. Keep Kaggle's torch and torchvision. Run 00 through 08. Cache the references folder with the session output. To resume copy it into /kaggle/working/Nosh-Egg-Segmentation before section 07.
-3. Review the red overlays and separate instance masks, edit prompts as necessary, record changes and rerun 07 and 08. Set REVIEWED=True in 09 after review. Run 09 to 17 without changing the split. Reruns after freezing should load the existing experiment log at 12. Run 18 to 20 with the video. Inspect the MP4 and lost-track examples, then put the verified public Drive video link into 21. Section 22 exports /kaggle/working/Nosh-Kaggle.zip. Preserve the references separately for reproducibility.
-4. Update the draft discussion, status, limitations and results from actual outputs. The generated report remains labelled draft to prevent accidental submission without review.
+3. Review the red overlays and separate instance masks, edit prompts as necessary, record changes and rerun 07 and 08. Set REVIEWED=True in 09 after review. Run 09 to 17 without changing the split. Reruns after freezing should load the existing experiment log at 12. Run 18 to 20 with the video. Inspect the MP4 and lost-track examples. Section 21 links to the submitted snapshot and 22 exports your run.
 
 ## Local reproduction
 
@@ -24,9 +32,6 @@ Use Python 3.11 or 3.12. From this project folder with the original data one lev
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt
-.\.venv\Scripts\python audit.py ..
-.\.venv\Scripts\python stats.py ..
-.\.venv\Scripts\python pilot.py ..
 .\.venv\Scripts\python report.py
 .\.venv\Scripts\python build.py
 .\.venv\Scripts\python -m jupyter lab
@@ -44,3 +49,4 @@ Run `python tabletop.py ../Y4JyV94y2_A.mp4` on Windows with Media Foundation, Nu
  No manual boxes enter classical inference.
 
 Source images and derived contact sheets are attributed to Roboflow fire-bf7qe, egg v1, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Resized and annotated previews are modifications. SAM code and model terms are separate. ChatGPT assisted with visual grouping, prompts, implementation, tests, experiment design and writing.
+Additional references include Kirillov et al. (2023), *Segment Anything*, Dr. Kaushiki Roy’s Class 7 materials and the Nosh assignment brief.

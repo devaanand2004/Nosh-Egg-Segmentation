@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 import json,ast,shutil,zipfile
 folder=Path('notebooks')
 folder.mkdir(exist_ok=True)
@@ -17,7 +17,7 @@ WORK.mkdir(parents=True,exist_ok=True)
 os.chdir(WORK)
 sys.path.insert(0,str(WORK))
 print(INPUT,WORK)""")
-assets=['core.py','experiments.py','tracking.py','tabletop.py','winmedia.py','report.py','audit.py','prepare.py','stats.py','pilot.py','annotations/visual.txt','annotations/prompts.json','README.md','PROJECT_STATUS.md','INTERVIEW_PREPARATION.md','DATASET_ANALYSIS.md','requirements.txt','.gitignore','build.py']+[p.as_posix() for p in Path('splits').glob('*')]
+assets=['cases.py','core.py','experiments.py','tracking.py','tabletop.py','winmedia.py','report.py','audit.py','prepare.py','stats.py','pilot.py','annotations/visual.txt','annotations/prompts.json','README.md','PROJECT_STATUS.md','INTERVIEW_PREPARATION.md','DATASET_ANALYSIS.md','requirements.txt','.gitignore','build.py']+[p.as_posix() for p in Path('splits').glob('*')]
 bundle={p:Path(p).read_text(encoding='utf-8-sig') for p in assets}
 section('Environment and project files','Embedded source snapshot. Existing files are preserved for resumed sessions. For offline operation attach the SAM source tree, checkpoint and any missing dependency wheels.',"""def install(module,spec):
     if importlib.util.find_spec(module) is None:
@@ -60,10 +60,12 @@ assert df.id.nunique()==df.sha256.nunique()==len(df)==110 and df.groupby('group'
 dev=df.query("split=='dev'").copy()
 assert len(dev)==88
 display(pd.read_csv('audit/duplicate_pairs.csv').head())""")
-section('SAM ViT-B weights','Use the official checkpoint. Loading happens once inside references. Existing masks with matching input hashes and prompts are reused.',"""checkpoint=next(INPUT.rglob('sam_vit_b_01ec64.pth'),WORK.parent/'sam_vit_b_01ec64.pth')
+section('SAM ViT-B weights','Use the official checkpoint. Loading happens once inside references. Existing masks with matching input hashes and prompts are reused.',"""expected_sha256='ec2df62732614e57411cdcf32a23ffdf28910380d03139ee0f4fcbe91eb8c912'
+checkpoint=next(INPUT.rglob('sam_vit_b_01ec64.pth'),WORK.parent/'sam_vit_b_01ec64.pth')
 if not checkpoint.exists():
-    torch.hub.download_url_to_file('https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth',str(checkpoint),hash_prefix='01ec64')
-assert sha(checkpoint).startswith('01ec64')
+    torch.hub.download_url_to_file('https://dl.fbaipublicfiles.com/segment_anything/sam_vit_b_01ec64.pth',str(checkpoint),hash_prefix=expected_sha256)
+if sha(checkpoint)!=expected_sha256:
+    raise RuntimeError(f'Unexpected SAM checkpoint checksum at {checkpoint}')
 print(checkpoint)""")
 section('Reference inference','One reviewed scene at a time. A positive point and box prompt each instance. Copy a saved references directory into WORK to resume.',"""references(root,df,checkpoint)""")
 section('Review every overlay','Check fingers, leaves, water, shadows and merged objects. Edit annotations/prompts.json to adjust points and labels or set candidate 0, 1 or 2. Record corrections in review.md. Rerun section 07 after edits. Never use classical results for this choice.',"""qc(df)""")
@@ -84,7 +86,8 @@ section('Held-out evaluation','Run once and retain all 22 rows. Do not tune on t
 section('Metrics','Review per-image and pooled statistics separately. Scene intervals are exploratory with only four groups.',"""display(d.describe(),d.groupby('group').iou.describe())
 print(Path('results/summary.json').read_text())""")
 section('Failure review','Compare columns from left to right. Input, SAM, prediction, error overlay. Check raw and cleaned masks in results before explaining failure causes.',"""graphics(root,df,d,log)
-report()""")
+from cases import examples
+examples(root)""")
 section('Official video','Attach an authorized copy named Y4JyV94y2_A.mp4. If missing, skip sections 19 and 20 and export a draft.',"""video=next(INPUT.rglob('Y4JyV94y2_A.mp4'),None)
 if not video:video=next(INPUT.rglob('*Mocomi*.mp4'),None)
 if video:inspect_video(video)
@@ -95,10 +98,8 @@ section('Verify export','Inspect sampled output and lost-track cases. IDs create
     inspect_video('tracked_eggs.mp4')
     print(Path('tracking_summary.json').read_text())
     for p in sorted(Path('tracking_failure_cases').glob('*.jpg'))[:5]:display(Image.open(p))""")
-section('Regenerate PDF','Upload the verified tracked MP4 to Drive, set public viewer access and test signed out. Paste the video URL below. Review the PDF and append your observed error explanations.',"""VIDEO_URL='https://drive.google.com/file/d/1o3vp-SpsOo3UtfER9OL5oXD5tvVELB0_/view?usp=drivesdk'
-report(VIDEO_URL)
-print(WORK/'reports/Nosh_CV_Report.pdf')""")
-section('Validate notebook and export','Download the ZIP and the MP4 separately. Check all draft status notes before publication.',"""subprocess.run([sys.executable,'build.py'],check=True)
+section('Submitted PDF','The submitted PDF describes the archived run. Rebuild it from the extracted archive with python report.py. Update the commentary and links for a new run.',"""print('https://github.com/devaanand2004/Nosh-Egg-Segmentation/blob/main/Nosh_CV_Report.pdf')""")
+section('Validate notebook and export','Download the ZIP and the MP4 separately. Review all measurements before publishing a new run.',"""subprocess.run([sys.executable,'build.py'],check=True)
 book=next(Path('notebooks').glob('*.ipynb'))
 nbformat.validate(nbformat.read(book,4))
 print(WORK.parent/'Nosh-Kaggle.zip')""")
@@ -106,7 +107,7 @@ book=dict(cells=cells,metadata={'kernelspec':dict(name='python3',display_name='P
 (folder/'Nosh_Egg_Segmentation_and_Tracking.ipynb').write_text(json.dumps(book,indent=1),encoding='utf8')
 with zipfile.ZipFile('../Nosh-Kaggle.zip','w',zipfile.ZIP_DEFLATED) as z:
     for p in Path('.').rglob('*'):
-        if p.is_file() and p.parts[0] in set(assets+['audit','annotations','splits','reports','notebooks','experiments','results','best.json','frozen.json','tracking_summary.json','tracks.csv','review.md','tracking_examples','tracking_failure_cases','tests','LICENSE']) and '__pycache__' not in p.parts:
+        if p.is_file() and p.parts[0] in set(assets+['references','before_review','reference_trial','audit','annotations','splits','reports','notebooks','experiments','results','best.json','frozen.json','tracking_summary.json','tracks.csv','review.md','tracking_examples','tracking_failure_cases','tests','LICENSE']) and '__pycache__' not in p.parts:
             z.write(p)
 with zipfile.ZipFile('../Nosh-Kaggle.zip') as z:assert z.testzip() is None
 print(len(cells),'cells validated by AST and ZIP integrity check')

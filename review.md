@@ -1,0 +1,1 @@
+Visual SAM review with ChatGPT. Revised IDs [12, 13, 123, 124, 128, 135, 145, 155]. Retained original masks for 42 and 117. Water boundaries remain uncertain.
