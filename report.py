@@ -2,7 +2,7 @@ from pathlib import Path
 import pandas as pd,json,textwrap
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.utils import ImageReader
-def report(link='https://drive.google.com/file/d/1o3vp-SpsOo3UtfER9OL5oXD5tvVELB0_/view?usp=drivesdk'):
+def report(link='https://drive.google.com/file/d/1G9bBftiyHZ1Do2h3IcdPXdc7pe5klPbG/view?usp=drivesdk'):
     out=Path('reports');out.mkdir(exist_ok=True)
     c=Canvas(str(out/'Nosh_Final_Report.pdf'),pagesize=(600,820))
     c.setTitle('Egg Segmentation and Multi-Object Tracking Using Pretrained and Classical Computer Vision')
@@ -144,5 +144,33 @@ def report(link='https://drive.google.com/file/d/1o3vp-SpsOo3UtfER9OL5oXD5tvVELB
             c.setFont('Helvetica-Bold',11);c.drawString(x,y-19,caption)
         para(288,'In the sampled frames, the teal ID follows the first egg back to the left. The amber ID reappears on the right after the second lift. The watermark clips the amber outline at 24 seconds. At 32 seconds the hand leaves too little visible shell for a reliable detection.')
         para(194,'Reproduce the output with tabletop.py on Windows or notebook sections 18 to 20. Compare tracks.csv with the source around the lifts. Lost rows deliberately leave geometry blank. Different codecs may shift boundary pixels.')
+    page('Appendix A    |    Trial decisions')
+    para(699,'All 88 development images used the same SAM references and area limits. The leader changed only when mean IoU increased. Each line reports development IoU and Dice.')
+    notes=[
+        'Start with a 5 x 5 Gaussian blur (sigma 1.2) and Otsu to test brightness alone. Keep as the initial baseline for contrast with darker surfaces.',
+        'Use S <= 39 and V >= 145 to reject colorful surfaces. Replace Otsu as leader because IoU rose by 0.0684.',
+        'Test uneven lighting with Gaussian adaptive thresholding, window 101 and C = -3. Discard because local texture lowered IoU below Otsu.',
+        'Add elliptical opening (7 x 7) and closing (13 x 13) to color to clear specks and fill gaps. Select for a 0.000017 IoU gain. Boundary F1 also improved from 0.230 to 0.248.',
+        'Add a 0.72 shape cutoff to clean to reject irregular objects. Discard because mean recall dropped from 0.655 to 0.314.',
+        'Relax the shape cutoff to 0.60 for partly hidden eggs. Recall rose to 0.496, but IoU still trailed clean. Discard.',
+        'Add two GrabCut iterations after shape filtering to refine edges. Use 23 x 23 erosion and 37 x 37 dilation for seeds. Discard because IoU trailed clean and time rose to 218 ms.',
+        'Remove opening and closing from clean to isolate their effect. This reproduces color. Dice rose slightly but IoU fell by 0.000017. Retain cleanup under the original rule.',
+        'Set S <= 255 and retain V >= 145 with cleanup to test brightness alone. Discard because extra foreground reduced precision to 0.319.',
+        'Set V >= 0 and retain S <= 39 with cleanup to test saturation alone. Discard because precision fell to 0.233 and 61 images scored below 0.30 IoU.']
+    for i,(r,note) in enumerate(zip(log.itertuples(),notes)):
+        y=643-i*61
+        c.setFillColorRGB(.01,.39,.36)
+        row(y,[f'{i+1:02d}    {r.trial}',f'IoU   {r.iou:.6f}',f'Dice   {r.dice:.4f}'],[36,284,435],True)
+        c.setFillColorRGB(.06,.17,.23)
+        assert para(y-16,note)>=y-59
+    page('Appendix B    |    Additional error examples')
+    para(697,'Green indicates shared foreground. Red marks pixels added by the classical method and blue marks missed reference pixels. Scores are computed per image.')
+    row(636,['Photograph','SAM reference','Prediction','Error map'],[36,169,302,435],True)
+    for i,(k,caption) in enumerate([(6,'Nearly all shell pixels were found, but the selection spread across the cloth. This is why recall alone overstates performance.'),(113,'Roughly two in three selected pixels lie outside the reference. The mask also misses 44% of the reference, so removing background alone would leave a substantial error.'),(128,'The detector recovers about 70% of the reference, but more than half its predicted pixels are extra. Water also makes the reference boundary uncertain.')]):
+        y=495-i*205
+        picture(f'results/case{k}.jpg',y,132)
+        a=pd.read_csv('results/per_image_metrics/eval.csv').set_index('id').loc[k]
+        row(y-16,[f'Image {k}',f'IoU   {a.iou:.3f}',f'Precision   {a.precision:.3f}',f'Recall   {a.recall:.3f}'],[36,169,302,435],True)
+        para(y-32,caption)
     c.save()
 if __name__=='__main__':report()
